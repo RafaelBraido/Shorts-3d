@@ -69,3 +69,13 @@ test('missingDays: não olha mais de 800 dias para trás', async () => {
   const { missingDays } = await import('../js/stats.js');
   assert.equal(missingDays('2000-01-01', '2026-12-06', {}).length, 800);
 });
+
+test('countsForPatterns: nota 3 só conta com resumo; automáticos nunca', async () => {
+  const { countsForPatterns } = await import('../js/stats.js');
+  assert.equal(countsForPatterns({ mood: 4, note: '' }), true);
+  assert.equal(countsForPatterns({ mood: 1, note: '' }), true);
+  assert.equal(countsForPatterns({ mood: 3, note: '' }), false, '3 sem resumo = não escolhi');
+  assert.equal(countsForPatterns({ mood: 3, note: '   ' }), false, 'só espaços não é resumo');
+  assert.equal(countsForPatterns({ mood: 3, note: 'dia normal' }), true, '3 com resumo conta');
+  assert.equal(countsForPatterns({ mood: 5, note: 'ótimo', auto: true }), false, 'automático nunca conta');
+});

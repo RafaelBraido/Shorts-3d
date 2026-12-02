@@ -1,7 +1,7 @@
 import { store } from './store.js';
 import { icon } from './icons.js';
 import { esc, fmt, fmtSigned, hours, dateLong, monthYear, weekday, dateShort } from './util.js';
-import { buildInsights, summary, sortedEntries, toKey, fromKey, addDays, MIN_ENTRIES, WEEKDAYS } from './stats.js';
+import { buildInsights, summary, sortedEntries, toKey, fromKey, addDays, MIN_ENTRIES, WEEKDAYS, countsForPatterns } from './stats.js';
 import { moodColor, moodRgb, lightText, MOOD_WORDS, ENERGY_WORDS, timeline, scatter, face } from './charts.js';
 import { makeDemo } from './demo.js';
 
@@ -304,7 +304,7 @@ function renderToday() {
     }
     if (wasNew) {
       wasNew = false;
-      if (Object.values(store.entries()).filter((e) => !e.auto && !e.demo).length === MIN_ENTRIES) toast('Você completou 3 semanas! Seus padrões já aparecem.');
+      if (Object.values(store.entries()).filter((e) => !e.demo && countsForPatterns(e)).length === MIN_ENTRIES) toast('Você completou 3 semanas! Seus padrões já aparecem.');
     }
   }
   // chamado a cada mudança (o nome é antigo; agora agenda o salvamento)
@@ -429,7 +429,7 @@ function weekChart(list) {
 }
 
 function renderPatterns() {
-  const entries = sortedEntries(store.entries()).filter((e) => !e.auto); // os 3 automáticos não entram nas contas
+  const entries = sortedEntries(store.entries()).filter(countsForPatterns); // sem os 3 automáticos nem a nota 3 sem resumo
   const tk = todayKey();
   const s = summary(entries, tk);
   const res = buildInsights(entries, tagLabel);
@@ -437,7 +437,7 @@ function renderPatterns() {
   const delta = s.avg7 !== null && s.prev7 !== null ? s.avg7 - s.prev7 : null;
 
   let body = '';
-  if (!entries.length) {
+  if (!Object.keys(store.entries()).length) { // nada guardado ainda (se há dias, mas nenhum conta, mostra o progresso 0 de 21)
     body = `<div class="empty"><p>Os padrões aparecem depois de ${MIN_ENTRIES} dias de registros. Comece por hoje!</p><a class="btn" href="#/hoje">Registrar hoje</a>${!store.hasReal() ? '<button class="btn line" id="loaddemo" type="button">Ver com dias de mentira</button>' : ''}</div>`;
   } else {
     const kpis = `<div class="kpis">
@@ -453,7 +453,7 @@ function renderPatterns() {
     if (!res.ready) {
       const pct = Math.min(100, (res.count / MIN_ENTRIES) * 100);
       ins = `<section class="section"><h2>Padrões</h2>
-        <p class="help">Com poucos dias, tudo pode ser coincidência. Por isso os padrões só aparecem com ${MIN_ENTRIES} registros, mais ou menos 3 semanas.</p>
+        <p class="help">Com poucos dias, tudo pode ser coincidência. Por isso os padrões só aparecem com ${MIN_ENTRIES} registros, mais ou menos 3 semanas. Contam os dias em que você escolheu uma nota diferente de 3, ou nota 3 com o mini resumo preenchido.</p>
         <div class="progress"><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="${MIN_ENTRIES}" aria-valuenow="${res.count}" aria-label="Registros até liberar os padrões"><div class="fill" data-w="${pct}%"></div></div>
         <p class="num"><b>${res.count} de ${MIN_ENTRIES}</b> registros. Faltam ${res.needed}${res.needed >= 7 ? `, mais ou menos ${Math.ceil(res.needed / 7)} ${Math.ceil(res.needed / 7) === 1 ? 'semana' : 'semanas'} se anotar todo dia` : ''}.</p></div>
         <ul class="promise"><li>Se dormir mais ou menos muda a sua nota do dia, e quanto.</li><li>O que anda junto com dias melhores ou piores (escola, esporte, amigos, telas…), no mesmo dia e no dia seguinte.</li><li>Quais dias da semana costumam ser mais leves.</li></ul>
@@ -461,11 +461,11 @@ function renderPatterns() {
     } else if (!res.insights.length) {
       ins = `<section class="section"><h2>Padrões</h2><p class="help">Com ${res.count} registros, nada se destacou. Isso também é uma resposta! Continue anotando e, se existir algum padrão, ele aparece.</p></section>`;
     } else {
-      ins = `<section class="section"><h2>O que seus dias mostram</h2><p class="help">Dos mais claros aos menos claros, em ${res.count} registros. São pistas de coisas que andam juntas, não prova de que uma causa a outra.</p><div class="insights">${res.insights.slice(0, 8).map(insightHtml).join('')}</div></section>
+      ins = `<section class="section"><h2>O que seus dias mostram</h2><p class="help">Dos mais claros aos menos claros, em ${res.count} registros. São pistas de coisas que andam juntas, não prova de que uma causa a outra. Só contam os dias com nota diferente de 3, ou nota 3 com mini resumo.</p><div class="insights">${res.insights.slice(0, 8).map(insightHtml).join('')}</div></section>
         <section class="section"><h2>Nota média por dia da semana</h2>${weekChart(res.weekdays)}</section>
         <div class="caution">${icon('triangle-alert', 20)}<p>Às vezes algo parece padrão só por acaso. Use isto como pista para prestar atenção, não como regra. Se você andar muito para baixo por várias semanas, converse com um adulto de confiança.</p></div>`;
     }
-    body = `${store.hasDemo() ? demoBanner() : ''}${kpis}${tl}${ins}`;
+    body = `${store.hasDemo() ? demoBanner() : ''}${entries.length ? kpis + tl : ''}${ins}`;
   }
 
   view.innerHTML = `<h1 class="page-title">Padrões</h1><p class="lede">Um resumo dos seus dias e, depois de algumas semanas, o que costuma andar junto com os seus dias bons e ruins.</p>${body}`;

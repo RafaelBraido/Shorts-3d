@@ -13,6 +13,9 @@ Na tela Hoje não há botão de salvar: cada mudança (nota, sono, energia, even
 ## Dias em que você não abriu
 Como o site só roda quando é aberto, na próxima vez que você entrar ele preenche os dias que ficaram sem registro, desde o primeiro dia de uso até ontem, com **nota 3** marcada como automática (`auto`). Eles aparecem mais apagados no Diário e podem ser registrados de verdade depois (ao registrar, deixam de ser automáticos). **Não entram** nas contas dos Padrões, nem na contagem de 21 registros, nem na sequência de dias, para um monte de "3" não distorcer os resultados. O dia de hoje nunca é preenchido: só vira 3 se você não registrar nada até o dia seguinte.
 
+## O que entra nos Padrões
+Só entram dias que você escolheu de verdade: nota **diferente de 3**, ou nota **3 com o mini resumo preenchido**. Nota 3 sem resumo é tratada como "não escolhi" (é a nota que já vem marcada), assim como os 3 automáticos dos dias em que você não abriu o app. Isso vale para as contas, para a contagem de 21 registros, para as médias e para a sequência de dias (`countsForPatterns` em `js/stats.js`).
+
 ## Senha
 Na primeira abertura o site pede para criar uma senha (mínimo de 6 caracteres). A senha **não fica no código nem no GitHub**: ela vira uma chave (PBKDF2-SHA-256, 600 mil iterações) e os registros são cifrados com AES-GCM de 256 bits antes de ir para o localStorage (`js/vault.js`, `js/store.js`). Sem a senha não há como abrir; se for esquecida, a única saída é apagar tudo e começar de novo. O diário tranca sozinho após 10 min parado ou 5 min com a aba escondida, e há "Bloquear agora" e "Trocar senha" na aba Dados. Os backups exportados (JSON/CSV) não são criptografados.
 

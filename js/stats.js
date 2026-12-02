@@ -166,3 +166,10 @@ export function missingDays(startedOn, today, have) {
   for (let d = startedOn > floor ? startedOn : floor; d <= y; d = addDays(d, 1)) if (!have[d]) out.push(d);
   return out;
 }
+
+/**
+ * Entra nos Padrões? Só dia registrado de verdade E com uma escolha clara:
+ * nota diferente de 3, ou nota 3 acompanhada de um resumo escrito.
+ * (Nota 3 sem resumo é tratada como "não escolhi", porque é a nota que já vem marcada.)
+ */
+export const countsForPatterns = (e) => !e.auto && (e.mood !== 3 || (typeof e.note === 'string' && e.note.trim() !== ''));

@@ -29,7 +29,7 @@ export function makeDemo(todayKey, days = 56) {
     let mood = 3.3 + 0.45 * (sleep - 8.5) + (esporte ? 0.8 : 0) + (amigos ? 0.5 : 0) - (escola ? 0.45 : 0) - (telasOntem ? 0.9 : 0) + gauss() * 0.45;
     mood = Math.max(1, Math.min(5, Math.round(mood)));
     const energy = Math.max(1, Math.min(5, Math.round(2.9 + (mood - 3.2) * 0.6 + (sleep - 8.5) * 0.2 + gauss() * 0.5)));
-    const note = mood >= 4 ? 'Foi um dia bom.' : mood <= 2 ? 'Dia pesado.' : '';
+    const note = mood >= 4 ? 'Foi um dia bom.' : mood <= 2 ? 'Dia pesado.' : 'Dia normal.';
     out[date] = { date, mood, sleep, energy, tags, note, demo: true };
     telasOntem = telas;
   }
