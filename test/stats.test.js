@@ -55,3 +55,17 @@ test('summary: sequência de dias', () => {
   const e = sortedEntries({ a: { date: today, mood: 6 }, b: { date: addDays(today, -1), mood: 5 }, c: { date: addDays(today, -3), mood: 7 } });
   assert.equal(summary(e, today).streak, 2);
 });
+
+test('missingDays: dias sem registro entre o primeiro dia e ontem', async () => {
+  const { missingDays } = await import('../js/stats.js');
+  const have = { '2026-12-02': {}, '2026-12-04': {} };
+  assert.deepEqual(missingDays('2026-12-02', '2026-12-06', have), ['2026-12-03', '2026-12-05']);
+  assert.deepEqual(missingDays('2026-12-02', '2026-12-02', have), [], 'hoje nunca é preenchido');
+  assert.deepEqual(missingDays('2026-12-02', '2026-12-03', have), [], 'ontem já tem registro');
+  assert.deepEqual(missingDays(null, '2026-12-06', {}), [], 'sem data de início não preenche nada');
+});
+
+test('missingDays: não olha mais de 800 dias para trás', async () => {
+  const { missingDays } = await import('../js/stats.js');
+  assert.equal(missingDays('2000-01-01', '2026-12-06', {}).length, 800);
+});

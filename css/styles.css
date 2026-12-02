@@ -198,10 +198,10 @@ main { flex: 1; } }
 
 /* ---------- Diário ---------- */
 .heat-wrap { overflow-x: auto; padding-bottom: 6px; }
-.heat { --cols: 17; display: grid; grid-template-columns: 2.2rem repeat(var(--cols), minmax(14px, 1fr)); gap: 4px; min-width: 420px; }
+.heat { --cols: 17; display: grid; grid-template-columns: 2.2rem repeat(var(--cols), minmax(10px, 1fr)); gap: 4px; min-width: 270px; }
 .heat .m { grid-row: 1; font-size: 0.75rem; color: var(--ink-2); white-space: nowrap; align-self: end; }
 .heat .d { font-size: 0.6875rem; color: var(--ink-2); align-self: center; }
-.cell { aspect-ratio: 1; min-height: 14px; border-radius: 6px; border: 0; padding: 0; background: var(--soft); position: relative; transition: scale 120ms var(--ease); }
+.cell { aspect-ratio: 1; min-height: 10px; border-radius: 6px; border: 0; padding: 0; background: var(--soft); position: relative; transition: scale 120ms var(--ease); }
 .cell[data-c] { background: var(--c); }
 .cell.future { background: transparent; box-shadow: inset 0 0 0 1px var(--line); opacity: 0.4; cursor: default; }
 .cell.today { outline: 2px solid var(--ink); outline-offset: 1px; }
@@ -354,3 +354,9 @@ dialog .pwrow input { background: var(--paper); }
 /* salvamento automático: só uma linha de estado, sem barra fixa */
 @media (max-width: 899px) { .actions { position: static; background: none; padding: 22px 0 0; margin-top: 0; border-top: 1px solid var(--line); } }
 .actions .status { flex: 1 1 auto; }
+
+/* dias que ficaram como 3 sozinhos */
+.cell.auto { opacity: 0.45; }
+.row.auto .mini { opacity: 0.5; }
+.row.auto .when { color: var(--ink-2); font-weight: 500; }
+.row.auto .meta { font-style: italic; }

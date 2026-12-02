@@ -73,7 +73,7 @@ for (const [id, [ic, label]] of Object.entries(TABS)) $(`#tab-${id}`).innerHTML 
 
 /* Fundo de ondas em WebGL (js/tide.js): cor e altura seguem o humor mais recente. */
 let tide = null;
-const latestMood = () => { const es = sortedEntries(store.entries()); return es.length ? es[es.length - 1].mood : 3; };
+const latestMood = () => { const es = sortedEntries(store.entries()).filter((e) => !e.auto); return es.length ? es[es.length - 1].mood : 3; };
 let tideMood = null; // humor escolhido na tela Hoje (null = usar o registro mais recente)
 const syncTide = () => { tideMood = null; tide?.setMood(latestMood()); };
 import('./tide.js').then(({ createTide }) => { tide = createTide(); tide?.setMood(tideMood ?? latestMood()); }).catch(() => {});
@@ -84,6 +84,7 @@ let todayRendered = '';
 const hhmm = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 let flushSave = null; // grava na hora um salvamento que ainda estava esperando
 function route() {
+  if (store.status() === 'open') store.fillMissing(todayKey()); // dias sem abrir viram nota 3 automática
   flushSave?.(); flushSave = null;
   teardown?.(); teardown = null;
   const [name = 'hoje', arg] = location.hash.replace(/^#\/?/, '').split('/');
@@ -102,7 +103,10 @@ addEventListener('hashchange', route);
 /* ============================ HOJE ============================ */
 function renderToday() {
   const date = viewDate;
-  const existing = store.get(date);
+  const stored = store.get(date);
+  const wasAuto = !!stored?.auto; // dia que ficou como 3 sozinho: ainda não foi registrado de verdade
+  const existing = wasAuto ? null : stored;
+  const idleHint = wasAuto ? 'Você não abriu o Maré neste dia, então ficou como 3. Deslize a linha para registrar de verdade.' : 'Deslize a linha para escolher como foi o dia';
   const d = {
     mood: existing?.mood ?? 3, touched: !!existing,
     sleep: existing?.sleep ?? 8, sleepTouched: typeof existing?.sleep === 'number',
@@ -124,7 +128,7 @@ function renderToday() {
         <p class="hero-q">Como foi o seu dia?</p>
         <div class="pebble idle" id="pebble" aria-hidden="true"><div class="orb" id="orb"><div class="feat" id="front">${face(d.mood, 150)}</div><div class="feat" id="rear" hidden><svg class="swirl" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 12c7 0 10.5 6 8 10.5S19.500 28 16.500 24 17 15.500 21 16.500s3 4.500 0.500 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div><div class="shade"></div></div></div>
         <p class="hero-word" id="moodword" aria-live="polite">${d.touched ? MOOD_WORDS[d.mood] : ''}</p>
-        <p class="hero-hint" id="moodhint" role="status" aria-live="polite">${existing ? (existing.updatedAt ? 'Salvo às ' + hhmm(existing.updatedAt) + ' ✓' : 'Salvo ✓') : 'Deslize a linha para escolher como foi o dia'}</p>
+        <p class="hero-hint" id="moodhint" role="status" aria-live="polite">${existing ? (existing.updatedAt ? 'Salvo às ' + hhmm(existing.updatedAt) + ' ✓' : 'Salvo ✓') : idleHint}</p>
         <div class="slider">
           <span class="end">${face(1, 30)}</span>
           <input id="mood" type="range" min="1" max="5" step="1" value="${d.mood}" aria-label="Nota do dia, de 1 a 5" aria-valuetext="${d.mood}, ${MOOD_WORDS[d.mood]}">
@@ -213,7 +217,7 @@ function renderToday() {
     pebble.classList.toggle('light-text', lightText(m));
     pebble.classList.toggle('idle', !d.touched);
     $('#moodword').textContent = d.touched ? MOOD_WORDS[m] : '';
-    if (!d.touched) $('#moodhint').textContent = 'Deslize a linha para escolher como foi o dia';
+    if (!d.touched) $('#moodhint').textContent = idleHint;
     tideMood = d.touched ? m : 3; tide?.setMood(tideMood);
     $('#front').innerHTML = face(m, 150);
     if (dir) spin();
@@ -300,7 +304,7 @@ function renderToday() {
     }
     if (wasNew) {
       wasNew = false;
-      if (Object.keys(store.entries()).length === MIN_ENTRIES) toast('Você completou 3 semanas! Seus padrões já aparecem.');
+      if (Object.values(store.entries()).filter((e) => !e.auto && !e.demo).length === MIN_ENTRIES) toast('Você completou 3 semanas! Seus padrões já aparecem.');
     }
   }
   // chamado a cada mudança (o nome é antigo; agora agenda o salvamento)
@@ -346,7 +350,7 @@ function renderDiary() {
       const c = new Date(monday); c.setDate(monday.getDate() + w * 7 + r);
       const k = toKey(c), e = store.get(k);
       if (k > todayKey()) html += '<span class="cell future" aria-hidden="true"></span>';
-      else html += `<button class="cell ${k === todayKey() ? 'today' : ''}" data-date="${k}" ${e ? `data-c="${e.mood}"` : ''} aria-label="${esc(dateLong(c))}: ${e ? 'nota ' + e.mood : 'sem registro'}"></button>`;
+      else html += `<button class="cell ${k === todayKey() ? 'today' : ''} ${e?.auto ? 'auto' : ''}" data-date="${k}" ${e ? `data-c="${e.mood}"` : ''} aria-label="${esc(dateLong(c))}: ${e ? (e.auto ? 'você não abriu, nota 3 automática' : 'nota ' + e.mood) : 'sem registro'}"></button>`;
     }
   }
   const rows = [...entries].reverse();
@@ -354,16 +358,17 @@ function renderDiary() {
   for (const e of rows) {
     const dt = fromKey(e.date), mo = monthYear(dt);
     if (mo !== month) { month = mo; list += `<h3>${esc(mo)}</h3>`; }
-    list += `<button class="row" data-date="${e.date}"><span class="mini ${lightText(e.mood) ? 'light-text' : ''}" data-c="${e.mood}">${face(e.mood, 34)}</span><span><span class="when">${esc(cap(weekday(dt)))}, ${dt.getDate()}</span><span class="meta">${typeof e.sleep === 'number' ? `<span>${icon('moon', 14)} </span><span class="num">${hours(e.sleep)}</span>` : ''}${e.energy ? `<span>energia ${e.energy}/5</span>` : ''}${e.tags?.length ? `<span>${e.tags.map((x) => esc(tagLabel(x))).join(' · ')}</span>` : ''}</span>${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}</span><span aria-hidden="true">${icon('chevron-right', 18)}</span></button>`;
+    list += `<button class="row ${e.auto ? 'auto' : ''}" data-date="${e.date}"><span class="mini ${lightText(e.mood) ? 'light-text' : ''}" data-c="${e.mood}">${face(e.mood, 34)}</span><span><span class="when">${esc(cap(weekday(dt)))}, ${dt.getDate()}</span><span class="meta">${e.auto ? '<span>você não abriu o Maré, ficou como 3</span>' : ''}${typeof e.sleep === 'number' ? `<span>${icon('moon', 14)} </span><span class="num">${hours(e.sleep)}</span>` : ''}${e.energy ? `<span>energia ${e.energy}/5</span>` : ''}${e.tags?.length ? `<span>${e.tags.map((x) => esc(tagLabel(x))).join(' · ')}</span>` : ''}</span>${e.note ? `<span class="note">${esc(e.note)}</span>` : ''}</span><span aria-hidden="true">${icon('chevron-right', 18)}</span></button>`;
   }
   view.innerHTML = `
     <h1 class="page-title">Diário</h1>
-    <p class="lede">Os últimos 4 meses. Cada quadradinho é um dia, com a cor da nota que você deu.</p>
+    <p class="lede">Os últimos 4 meses. Cada quadradinho é um dia, com a cor da nota que você deu. Os dias em que você não abriu o Maré ficam como nota 3 (mais apagados) e dá para registrar de verdade depois.</p>
     ${store.hasDemo() ? demoBanner() : ''}
     <div class="heat-wrap"><div class="heat" data-cols="${weeks}" role="group" aria-label="Calendário das notas">${html}</div></div>
     <div class="legend" aria-hidden="true"><span>1</span><span class="ramp"></span><span>5</span></div>
     <section class="section"><h2>Todos os dias</h2><div class="list">${list}</div></section>`;
   paint(view);
+  const hw = $('.heat-wrap'); if (hw) hw.scrollLeft = hw.scrollWidth; // se precisar rolar, já mostra as semanas mais recentes
   view.addEventListener('click', diaryClick);
   bindDemoBanner();
 }
@@ -424,7 +429,7 @@ function weekChart(list) {
 }
 
 function renderPatterns() {
-  const entries = sortedEntries(store.entries());
+  const entries = sortedEntries(store.entries()).filter((e) => !e.auto); // os 3 automáticos não entram nas contas
   const tk = todayKey();
   const s = summary(entries, tk);
   const res = buildInsights(entries, tagLabel);
@@ -474,7 +479,7 @@ function renderPatterns() {
 
 /* ============================ DADOS ============================ */
 async function renderData() {
-  const real = Object.values(store.entries()).filter((e) => !e.demo).length;
+  const real = Object.values(store.entries()).filter((e) => !e.demo && !e.auto).length;
   const size = await store.size();
   let persisted = null;
   try { persisted = await navigator.storage?.persisted?.(); } catch { /* ignore */ }

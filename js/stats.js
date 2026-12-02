@@ -157,3 +157,12 @@ export function summary(entries, todayKey) {
   const sl = l30.filter((e) => typeof e.sleep === 'number');
   return { avg7: avg(l7), avg30: avg(l30), prev7: avg(prev7), n7: l7.length, n30: l30.length, streak, sleep30: sl.length ? mean(sl.map((e) => e.sleep)) : null, total: entries.length };
 }
+
+/** Dias sem registro entre `startedOn` e ontem (olha no máximo 800 dias para trás). `have` = objeto indexado por data. */
+export function missingDays(startedOn, today, have) {
+  if (!startedOn) return [];
+  const y = addDays(today, -1), floor = addDays(y, -799);
+  const out = [];
+  for (let d = startedOn > floor ? startedOn : floor; d <= y; d = addDays(d, 1)) if (!have[d]) out.push(d);
+  return out;
+}
