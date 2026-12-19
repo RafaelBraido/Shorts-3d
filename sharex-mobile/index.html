@@ -1,0 +1,44 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><title>ShareX Mobile</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#111827;color:#f9fafb;min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;gap:8px;padding:10px;background:#1f2937;position:sticky;top:0;z-index:2}
+header button{flex:1;padding:12px 4px;border:0;border-radius:10px;background:#374151;color:#fff;font-size:15px}
+header button.on{background:#3b82f6}
+main{flex:1;padding:12px;display:flex;flex-direction:column;gap:12px}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.tools button,.btn{padding:12px 14px;border:0;border-radius:10px;background:#374151;color:#fff;font-size:15px}
+.tools button.on{background:#3b82f6}.btn.pri{background:#16a34a;font-weight:700}
+canvas{max-width:100%;touch-action:none;background:#000;border-radius:8px;align-self:center}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #4b5563;background:#1f2937;color:#fff;font-size:16px;margin:4px 0 10px}
+label{font-size:14px;color:#9ca3af}.item{background:#1f2937;border-radius:10px;padding:10px;display:flex;gap:8px;align-items:center;word-break:break-all}
+.item a{color:#93c5fd;flex:1}#toast{position:fixed;left:12px;right:12px;bottom:16px;padding:14px;border-radius:10px;background:#111;border:1px solid #4b5563;display:none;z-index:5}
+#toast.err{border-color:#ef4444}.hide{display:none!important}.empty{color:#9ca3af;text-align:center;padding:40px 10px}
+#install{margin:12px 12px 0;padding:14px;border-radius:12px;background:#1d4ed8;display:flex;flex-direction:column;gap:8px}#install b{font-size:16px}#install small{color:#dbeafe;line-height:1.4}#install .btn{background:#fff;color:#1d4ed8;font-weight:700}
+</style></head><body>
+<header><button data-v="editor" class="on">Editor</button><button data-v="destinos">Destinos</button><button data-v="historico">Histórico</button></header>
+<div id="install" class="hide"><b>Instale o ShareX no seu Samsung</b><button class="btn" id="installbtn">Instalar agora</button><small id="installhelp">No Chrome ou Samsung Internet: toque em ⋮ (ou ☰) → "Adicionar à tela inicial" / "Instalar app". Depois, na Galeria, toque em Compartilhar → ShareX.</small><button class="btn" id="installhide" style="background:transparent;color:#dbeafe;padding:4px">Agora não</button></div>
+<main>
+<section id="editor">
+ <div id="pick" class="empty"><p>Compartilhe um print para cá pela Galeria, ou escolha uma imagem.</p>
+  <label class="btn pri" style="display:inline-block">Escolher imagem<input id="file" type="file" accept="image/*" class="hide"></label></div>
+ <div id="work" class="hide">
+  <div class="tools" id="tools"><button data-t="retangulo" class="on">▭ Retângulo</button><button data-t="seta">➜ Seta</button><button data-t="texto">T Texto</button><button data-t="borrar">▒ Borrar</button><button data-t="recortar">⛶ Recortar</button><button id="undo">↶ Desfazer</button>
+   <input type="color" id="color" value="#ef4444" style="width:56px;padding:2px"></div>
+  <canvas id="cv"></canvas>
+  <div class="tools"><button class="btn pri" id="send">Enviar e copiar link</button><button class="btn" id="dl">Salvar no celular</button><button class="btn" id="new">Nova imagem</button></div>
+ </div>
+</section>
+<section id="destinos" class="hide">
+ <label>Destino ativo</label><select id="dtype"><option value="custom">Meu servidor (POST multipart)</option><option value="imgur">Imgur</option></select>
+ <div id="f-custom"><label>URL de envio</label><input id="durl" placeholder="https://meuservidor.com/upload" inputmode="url">
+  <label>Header de autorização (opcional)</label><input id="dauth" placeholder="Authorization: Bearer ..."></div>
+ <div id="f-imgur" class="hide"><label>Client ID do Imgur</label><input id="dclient"></div>
+ <button class="btn pri" id="savedest">Salvar destino</button>
+ <p style="color:#9ca3af;font-size:13px">As chaves ficam só neste aparelho. O servidor próprio deve responder JSON com {"url": "..."}.</p>
+</section>
+<section id="historico" class="hide"><div id="list"></div></section>
+</main><div id="toast"></div>
+<script type="module" src="app.js"></script></body></html>
