@@ -1,4 +1,4 @@
-const APP = 'app-v1', SHARED = 'shared-v1';
+const APP = 'app-v2', SHARED = 'shared-v1';
 const FILES = ['./','./index.html','./app.js','./editor.js','./src/destinations.js','./src/history.js','./src/geometry.js','./manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

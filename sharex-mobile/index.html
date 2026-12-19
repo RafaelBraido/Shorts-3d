@@ -16,8 +16,10 @@ input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #4b5563
 label{font-size:14px;color:#9ca3af}.item{background:#1f2937;border-radius:10px;padding:10px;display:flex;gap:8px;align-items:center;word-break:break-all}
 .item a{color:#93c5fd;flex:1}#toast{position:fixed;left:12px;right:12px;bottom:16px;padding:14px;border-radius:10px;background:#111;border:1px solid #4b5563;display:none;z-index:5}
 #toast.err{border-color:#ef4444}.hide{display:none!important}.empty{color:#9ca3af;text-align:center;padding:40px 10px}
+#install{margin:12px 12px 0;padding:14px;border-radius:12px;background:#1d4ed8;display:flex;flex-direction:column;gap:8px}#install b{font-size:16px}#install small{color:#dbeafe;line-height:1.4}#install .btn{background:#fff;color:#1d4ed8;font-weight:700}
 </style></head><body>
 <header><button data-v="editor" class="on">Editor</button><button data-v="destinos">Destinos</button><button data-v="historico">Histórico</button></header>
+<div id="install" class="hide"><b>Instale o ShareX no seu Samsung</b><button class="btn" id="installbtn">Instalar agora</button><small id="installhelp">No Chrome ou Samsung Internet: toque em ⋮ (ou ☰) → "Adicionar à tela inicial" / "Instalar app". Depois, na Galeria, toque em Compartilhar → ShareX.</small><button class="btn" id="installhide" style="background:transparent;color:#dbeafe;padding:4px">Agora não</button></div>
 <main>
 <section id="editor">
  <div id="pick" class="empty"><p>Compartilhe um print para cá pela Galeria, ou escolha uma imagem.</p>

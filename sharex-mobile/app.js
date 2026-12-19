@@ -69,3 +69,13 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then
     window.history.replaceState(null, '', location.pathname);
   }
 }).catch(() => {});
+
+// Instalação (PWA)
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+let deferred = null;
+const showInstall = () => { if (!standalone && !localStorage.getItem('sharex.noinstall')) $('#install').classList.remove('hide'); };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; showInstall(); });
+addEventListener('appinstalled', () => $('#install').classList.add('hide'));
+$('#installbtn').onclick = async () => { if (!deferred) return toast('Use o menu ⋮ do navegador → "Adicionar à tela inicial".'); deferred.prompt(); await deferred.userChoice; deferred = null; };
+$('#installhide').onclick = () => { localStorage.setItem('sharex.noinstall', '1'); $('#install').classList.add('hide'); };
+setTimeout(showInstall, 1500);
