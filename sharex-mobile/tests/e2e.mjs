@@ -1,0 +1,23 @@
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(import.meta.dirname, '..'); const types = { html: 'text/html', js: 'text/javascript', png: 'image/png', webmanifest: 'application/manifest+json' };
+const stat = http.createServer((q, s) => { const p = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]);
+  fs.readFile(p, (e, d) => e ? (s.writeHead(404), s.end()) : (s.writeHead(200, { 'Content-Type': types[p.split('.').pop()] || 'text/plain' }), s.end(d))); }).listen(8099);
+let mode = 'ok';
+const up = http.createServer((q, s) => { const h = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Content-Type': 'application/json' };
+  if (q.method === 'OPTIONS') { s.writeHead(204, h); return s.end(); }
+  q.resume(); q.on('end', () => { s.writeHead(200, h); s.end(mode === 'ok' ? '{"url":"http://x/y"}' : '{}'); }); }).listen(8098);
+const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true }); const pg = await ctx.newPage();
+let fails = 0; const check = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) fails++; };
+const png = Buffer.from(fs.readFileSync(path.join(root, 'icon-512.png')));
+await pg.goto('http://localhost:8099/'); await pg.click('[data-v=destinos]'); await pg.fill('#durl', 'http://localhost:8098/up'); await pg.click('#savedest'); await pg.click('[data-v=editor]');
+await pg.setInputFiles('#file', { name: 'a.png', mimeType: 'image/png', buffer: png });
+await pg.waitForSelector('#work:not(.hide)'); const box = await pg.locator('#cv').boundingBox();
+await pg.mouse.move(box.x + 40, box.y + 40); await pg.mouse.down(); await pg.mouse.move(box.x + 200, box.y + 200); await pg.mouse.up();
+await pg.click('#send'); await pg.waitForFunction(() => /Link copiado|Enviado/.test(document.querySelector('#toast').textContent));
+await pg.click('[data-v=historico]'); check('link no histórico', (await pg.locator('.item a').allTextContents()).includes('http://x/y'));
+mode = 'bad'; await pg.click('[data-v=editor]'); await pg.click('#send'); await pg.waitForFunction(() => /link/.test(document.querySelector('#toast').textContent));
+await pg.click('[data-v=historico]'); check('resposta sem url não entra no histórico', (await pg.locator('.item').count()) === 1);
+await pg.click('[data-v=editor]'); await pg.click('#new'); await pg.setInputFiles('#file', { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('oi') });
+check('arquivo não-imagem avisa', /não é uma imagem/.test(await pg.locator('#toast').textContent()));
+await b.close(); stat.close(); up.close(); process.exit(fails ? 1 : 0);
