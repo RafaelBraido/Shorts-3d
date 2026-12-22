@@ -13,15 +13,33 @@ L=[(0,.77,"PLENITUDE!"),(1.39,3.17,"Salmos 16, versículo 11,"),(3.59,4.02,"diz:
 (61.99,63.16,"2027"),(63.56,64.78,"será um marco na sua vida,"),(65.2,67.1,"será o ano da transformação,"),(67.43,70.48,"o ano onde todas as pecinhas se encaixarão,"),
 (70.88,71.65,"onde vai"),(72.12,73.82,"ser cheio e completo"),(74.32,75.67,"todas as áreas da sua vida."),(76.29,78.56,"Se prepare para o melhor ano da sua vida."),(79.25,79.97,"Deus te abençoe!")]
 F=30
-# cortes: folga curta em volta da fala, sempre crescentes, sem sobreposição
+# cortes "invisiveis": so corta onde a imagem antes e depois casa; senao segue continuo
+import numpy as np
+raw=subprocess.run(["ffmpeg","-v","error","-i",SRC,"-vf","fps=30,scale=180:320,format=gray","-f","rawvideo","-"],capture_output=True,check=True).stdout
+V=np.frombuffer(raw,np.uint8).reshape(-1,320,180)[:,90:260].astype(np.int16)
+def d(x,y): return float((np.abs(V[x]-V[y])>22).mean()*100)
+LIMITE=5.0; cuts=[]
+for (a0,b0,t0),(a1,b1,t1) in zip(L,L[1:]):
+    falso = b0<32<a1                      # comeco de frase solto ("Essa parte...")
+    lo=int(round((b0+.02)*F)); hi=int(round((a1-.02)*F))
+    if hi-lo<7: continue
+    outs=range(lo, int(32.7*F) if falso else hi-5)
+    best=None
+    for o in outs:
+        for i in (range(int(33.45*F),hi+1) if falso else range(o+6,hi+1)):
+            c=d(o,i); c2=c+.6*d(o-3,i-3)-.02*(i-o)      # casa posicao e movimento
+            if best is None or c2<best[0]: best=(c2,c,o,i)
+    if best and (best[1]<=LIMITE or falso): cuts.append((best[2],best[3],best[1],falso))
+ini=0; fim=min(len(V),int(round((L[-1][1]+.6)*F)))
 clips=[]
-for i,(a,b,t) in enumerate(L):
-    s=max(0,a-.09); e=min(80.7,b+(.6 if i==len(L)-1 else .14))
-    if clips and s-clips[-1][1]<.12: clips[-1][1]=e; clips[-1][2].append((a,b,t))
-    else: clips.append([s,e,[(a,b,t)]])
+for o,i,c,f in cuts:
+    clips.append([ini/F,(o+1)/F,[]]); ini=i+1
+clips.append([ini/F,fim/F,[]])
+for a,b,t in L:
+    k=max(range(len(clips)),key=lambda k:min(b,clips[k][1])-max(a,clips[k][0])); clips[k][2].append((a,b,t))
+print("cortes:",[(round(o/F,2),round(i/F,2),round(c,1),"falso comeco" if f else "") for o,i,c,f in cuts])
 off=0; words=[]
 for c in clips:
-    c[0]=round(c[0]*F)/F; c[1]=round(c[1]*F)/F
     for a,b,t in c[2]:
         w=t.split(); tot=sum(len(x)+2 for x in w); p=a-c[0]+off
         for x in w:
@@ -57,13 +75,20 @@ ass+=f"Dialogue: 1,{ts(0)},{ts(3.0)},H,{{\\pos(540,330)\\fad(0,200)}}2027: O ANO
 ref=[w for w in words if w[2].startswith("Salmos")][0][0]
 ass+=f"Dialogue: 1,{ts(max(3.0,ref))},{ts(ref+5.5)},R,{{\\pos(540,300)\\fad(150,200)}}SALMOS 16:11\n"
 open("legendas.ass","w").write(ass)
-# video: um trecho por vez (pouca memoria), depois junta
-import os
-os.makedirs("parts",exist_ok=True);n=len(clips);lst=""
-for i,(s,e,_) in enumerate(clips):
-    z=[1.0,1.14,1.06][i%3];nf=round((e-s)*F);d=nf/F
-    subprocess.run(["ffmpeg","-v","error","-y","-ss",f"{s:.4f}","-i",SRC,"-t",f"{d:.4f}","-vf",f"fps={F},scale={int(1080*z/2)*2}:{int(1920*z/2)*2}:flags=lanczos,crop=1080:1920:(iw-1080)*0.5:(ih-1920)*0.45,setsar=1,format=yuv420p","-frames:v",str(nf),"-af",f"aresample=48000,apad,atrim=end={d:.4f},afade=t=in:d=0.012,afade=t=out:st={d-.012:.4f}:d=0.012","-c:v","libx264","-preset","veryfast","-crf","12","-c:a","pcm_s16le",f"parts/{i:02}.mkv"],check=True)
-    lst+=f"file 'parts/{i:02}.mkv'\n"
+# video: zoom troca so em inicio de frase (sem pular tempo); audio corta so nos cortes reais
+import os,glob
+os.makedirs("parts",exist_ok=True)
+for f in glob.glob("parts/*"): os.remove(f)
+trocas=[9.2,16.5,25.3,33.6,46.0,57.2,65.1,76.1]; zooms=[1.0,1.10]; lst=""; n=0
+for s0,e,_ in clips:
+    pts=[s0]+[round(t*F)/F for t in trocas if s0+.5<t<e-.5]+[e]
+    for p,q in zip(pts,pts[1:]):
+        z=zooms[sum(t<=p+.5 for t in trocas)%2]; nf=round((q-p)*F)
+        subprocess.run(["ffmpeg","-v","error","-y","-ss",f"{p-.001:.4f}","-i",SRC,"-an","-vf",f"fps={F},scale={int(1080*z/2)*2}:{int(1920*z/2)*2}:flags=lanczos,crop=1080:1920:(iw-1080)*0.5:(ih-1920)*0.45,setsar=1,format=yuv420p","-frames:v",str(nf),"-c:v","libx264","-preset","veryfast","-crf","10",f"parts/{n:02}.mkv"],check=True)
+        lst+=f"file 'parts/{n:02}.mkv'\n"; n+=1
 open("list.txt","w").write(lst)
-subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i","list.txt","-vf","eq=contrast=1.05:saturation=1.08,unsharp=5:5:0.5,ass=legendas.ass,format=yuv420p","-af","highpass=f=80,afftdn=nf=-28,acompressor=threshold=-18dB:ratio=3:attack=8:release=120,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000","-c:v","libx264","-preset","medium","-crf","18","-maxrate","12M","-bufsize","24M","-profile:v","high","-c:a","aac","-b:a","192k","-movflags","+faststart","reel_plenitude_2027.mp4"],check=True)
-print(n,"trechos",round(off,2),"s")
+fc="".join(f"[1:a]atrim=start={s0:.4f}:end={e:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.015,afade=t=out:st={e-s0-.015:.4f}:d=0.015[a{i}];" for i,(s0,e,_) in enumerate(clips))
+fc+="".join(f"[a{i}]" for i in range(len(clips)))+f"concat=n={len(clips)}:v=0:a=1,highpass=f=80,afftdn=nf=-28,acompressor=threshold=-18dB:ratio=3:attack=8:release=120,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[a];"
+fc+="[0:v]eq=contrast=1.05:saturation=1.08,unsharp=5:5:0.5,ass=legendas.ass,format=yuv420p[v]"
+subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i","list.txt","-i",SRC,"-filter_complex",fc,"-map","[v]","-map","[a]","-c:v","libx264","-preset","slow","-crf","17","-maxrate","14M","-bufsize","28M","-profile:v","high","-c:a","aac","-b:a","192k","-movflags","+faststart","reel_plenitude_2027.mp4"],check=True)
+print(len(clips),"trechos",round(off,2),"s")
