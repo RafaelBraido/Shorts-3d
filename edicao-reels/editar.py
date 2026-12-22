@@ -79,16 +79,16 @@ open("legendas.ass","w").write(ass)
 import os,glob
 os.makedirs("parts",exist_ok=True)
 for f in glob.glob("parts/*"): os.remove(f)
-trocas=[9.2,16.5,25.3,33.6,46.0,57.2,65.1,76.1]; zooms=[1.0,1.10]; lst=""; n=0
+trocas=[9.2,16.5,25.3,33.6,46.0,57.2,65.1,76.1]; zooms=[1.0,1.10]; lst=""; n=0; acc=0
 for s0,e,_ in clips:
     pts=[s0]+[round(t*F)/F for t in trocas if s0+.5<t<e-.5]+[e]
     for p,q in zip(pts,pts[1:]):
-        z=zooms[sum(t<=p+.5 for t in trocas)%2]; nf=round((q-p)*F)
-        subprocess.run(["ffmpeg","-v","error","-y","-ss",f"{p-.001:.4f}","-i",SRC,"-an","-vf",f"fps={F},scale={int(1080*z/2)*2}:{int(1920*z/2)*2}:flags=lanczos,crop=1080:1920:(iw-1080)*0.5:(ih-1920)*0.45,setsar=1,format=yuv420p","-frames:v",str(nf),"-c:v","libx264","-preset","veryfast","-crf","10",f"parts/{n:02}.mkv"],check=True)
+        z=zooms[sum(t<=p+.5 for t in trocas)%2]; nf=round((acc+q-p)*36)-round(acc*36); acc+=q-p
+        subprocess.run(["ffmpeg","-v","error","-y","-ss",f"{p-.001:.4f}","-i",SRC,"-an","-vf",f"fps=36,scale={int(1080*z/2)*2}:{int(1920*z/2)*2}:flags=lanczos,crop=1080:1920:(iw-1080)*0.5:(ih-1920)*0.45,setsar=1,format=yuv420p","-frames:v",str(nf),"-c:v","libx264","-preset","veryfast","-crf","10",f"parts/{n:02}.mkv"],check=True)
         lst+=f"file 'parts/{n:02}.mkv'\n"; n+=1
 open("list.txt","w").write(lst)
 fc="".join(f"[1:a]atrim=start={s0:.4f}:end={e:.4f},asetpts=PTS-STARTPTS,afade=t=in:d=0.015,afade=t=out:st={e-s0-.015:.4f}:d=0.015[a{i}];" for i,(s0,e,_) in enumerate(clips))
-fc+="".join(f"[a{i}]" for i in range(len(clips)))+f"concat=n={len(clips)}:v=0:a=1,highpass=f=80,afftdn=nf=-28,acompressor=threshold=-18dB:ratio=3:attack=8:release=120,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[a];"
-fc+="[0:v]eq=contrast=1.05:saturation=1.08,unsharp=5:5:0.5,ass=legendas.ass,format=yuv420p[v]"
-subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i","list.txt","-i",SRC,"-filter_complex",fc,"-map","[v]","-map","[a]","-c:v","libx264","-preset","slow","-crf","17","-maxrate","14M","-bufsize","28M","-profile:v","high","-c:a","aac","-b:a","192k","-movflags","+faststart","reel_plenitude_2027.mp4"],check=True)
+fc+="".join(f"[a{i}]" for i in range(len(clips)))+f"concat=n={len(clips)}:v=0:a=1,atempo=1.2,highpass=f=80,afftdn=nf=-28,acompressor=threshold=-18dB:ratio=3:attack=8:release=120,loudnorm=I=-14:TP=-1.5:LRA=9,aresample=48000[a];"
+fc+="[0:v]eq=contrast=1.05:saturation=1.08,unsharp=5:5:0.5,ass=legendas.ass,setpts=PTS/1.2,fps=30,format=yuv420p[v]"
+subprocess.run(["ffmpeg","-v","error","-y","-f","concat","-safe","0","-i","list.txt","-i",SRC,"-filter_complex",fc,"-map","[v]","-map","[a]","-c:v","libx264","-preset","slow","-crf","17","-maxrate","14M","-bufsize","28M","-profile:v","high","-c:a","aac","-b:a","192k","-movflags","+faststart","reel_plenitude_2027_v3_1.2x.mp4"],check=True)
 print(len(clips),"trechos",round(off,2),"s")
